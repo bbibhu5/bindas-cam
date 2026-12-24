@@ -1,0 +1,5 @@
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+-keep class com.bindascam.domain.model.** { *; }
+-keep class com.bindascam.camera.core.** { *; }
+-dontwarn com.google.mlkit.**
+-dontwarn org.tensorflow.**
