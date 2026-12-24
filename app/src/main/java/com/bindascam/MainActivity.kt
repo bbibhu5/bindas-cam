@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -26,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import androidx.hilt.navigation.compose.hiltViewModel
 import com.bindascam.ui.screens.CameraScreen
 import com.bindascam.ui.screens.ColorGradingSheet
 import com.bindascam.ui.screens.OnboardingScreen
@@ -41,14 +41,18 @@ private enum class ActiveScreen { CAMERA, PRESETS, SETTINGS }
 /**
  * Single-activity Compose entrypoint hosting Bindas Cam's onboarding, camera viewfinder,
  * studio color grading sheet, aesthetic presets gallery, and hardware settings.
+ * Uses ComponentActivity's native `by viewModels()` delegate for reliable Hilt injection
+ * across Android 12–18 release builds.
  */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    private val vm: CameraViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            val vm: CameraViewModel = hiltViewModel()
             val uiState by vm.uiState.collectAsState()
             val settings by vm.settings.collectAsState()
             val userPresets by vm.userPresets.collectAsState()

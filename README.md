@@ -4,9 +4,9 @@
 
 **Open-Source Computational & Studio Pro Camera for Android**
 
-[![Version](https://img.shields.io/badge/Version-v1.0.0-E11D48?style=for-the-badge)](https://github.com/bbibhu5/bindas-cam/releases)
+[![Version](https://img.shields.io/badge/Version-v1.0.1-E11D48?style=for-the-badge)](https://github.com/bbibhu5/bindas-cam/releases)
 [![License](https://img.shields.io/badge/License-Apache_2.0-38BDF8?style=for-the-badge)](LICENSE)
-[![Android](https://img.shields.io/badge/Android-8.0%2B_(API_26–35)-10B981?style=for-the-badge)](https://developer.android.com)
+[![Android](https://img.shields.io/badge/Android-8.0%2B_(Android_12–18_Ready)-10B981?style=for-the-badge)](https://developer.android.com)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0_+_Compose-7F52FF?style=for-the-badge)](https://kotlinlang.org)
 
 *Leica, Hasselblad & Sony optical character simulation · Studio `.cube` 3D LUT grading · Multi-frame Night, Astro & Portrait depth bokeh · 100% Offline, Zero Telemetry*

@@ -24,7 +24,9 @@ import com.bindascam.domain.processing.ComputationalPhotoPipeline
 import com.bindascam.domain.processing.LiveScopeTelemetry
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -85,12 +87,16 @@ class CameraViewModel @Inject constructor(
     private var activeCubeLut: CubeLut3D? = null
 
     init {
-        val probed = capabilityProber.probeCameras()
-        _uiState.update {
-            it.copy(
-                cameras = probed,
-                thermalWarning = capabilityProber.isThermallyThrottled()
-            )
+        viewModelScope.launch {
+            val (probed, thermal) = withContext(Dispatchers.IO) {
+                capabilityProber.probeCameras() to capabilityProber.isThermallyThrottled()
+            }
+            _uiState.update {
+                it.copy(
+                    cameras = probed,
+                    thermalWarning = thermal
+                )
+            }
         }
     }
 
