@@ -2,6 +2,11 @@
 
 All notable changes to **Bindas Cam** are documented here.
 
+## [2.1.1] - 2026-12-25
+### Portrait Edge & Bokeh Quality Fix
+- Eliminated square box artifacts around hair/earphone edges by replacing single-pass luminance guided filter with a **trimap-constrained 3-channel RGB 2-pass Gaussian Guided Filter** (`eps = 0.012f`, `radius = 6` at 1080px working res + 1px optical anti-aliasing).
+- Eliminated dark background smudge halos around cheeks/hair by strictly excluding subject pixels (`bgWeight = 0`) before running a **3-pass Gaussian optical bokeh** blur.
+
 ## [2.1.0] - 2026-12-25
 ### Live Effects, Hair-Precision Portrait Matting & 4:3 Photo Framing
 - **Real-Time Live Viewfinder Effects (`LiveViewfinderEffect`)**: Applies active LUTs (`Leica Q3 B&W`, `Vivid`, `Pale Teal-Orange`, `Warm Portrait`, `Leica Summilux`, `Hasselblad`, `Sony Cinema`) and Studio Color Grading sliders live on the `PreviewView` at 60fps via GPU `RenderEffect` + live vignette preview.
