@@ -2,6 +2,10 @@
 
 All notable changes to **Bindas Cam** are documented here.
 
+## [2.0.1] - 2026-12-25
+### Critical Bug Fix
+- Fixed `NullPointerException` on `CaptureMode.getId()` caused by Kotlin `sealed class` + `companion object` static initialization order (`carouselModes` referencing `data object StandardPhoto` during `<clinit>`). Switched `CaptureMode.carouselModes` to `by lazy` and added a regression unit test.
+
 ## [2.0.0] - 2026-12-25
 ### Architecture & Stability (Zero-Crash Overhaul)
 - **Removed Hilt & KSP completely**: Replaced with a zero-codegen `AppContainer` + `CameraViewModelFactory` (inspired by AGC Camera's clean `CameraApp` architecture), eliminating Hilt/KSP/R8 runtime crashes across Android 12–18 release APKs.

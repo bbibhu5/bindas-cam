@@ -2,6 +2,7 @@ package com.bindascam
 
 import com.bindascam.domain.lut.CubeLutParser
 import com.bindascam.domain.lut.XmpPresetParser
+import com.bindascam.domain.model.CaptureMode
 import com.bindascam.domain.model.ColorGradeConfig
 import com.bindascam.domain.processing.ComputationalPhotoPipeline
 import com.bindascam.domain.processing.LiveScopeAnalyzer
@@ -94,5 +95,17 @@ class BindasCamCoreTest {
 
         assertTrue("Expected >90% overexposed", telemetry.overexposedFraction > 0.9f)
         assertEquals(32, telemetry.lumaBins.size)
+    }
+
+    @Test
+    fun captureMode_carouselModesHasNoNulls() {
+        val initial: CaptureMode = CaptureMode.StandardPhoto
+        assertEquals("photo", initial.id)
+        val modes = CaptureMode.carouselModes
+        assertTrue(modes.isNotEmpty())
+        modes.forEach { mode ->
+            assertTrue("Mode id should not be blank", mode.id.isNotBlank())
+            assertTrue("Mode label should not be blank", mode.label.isNotBlank())
+        }
     }
 }

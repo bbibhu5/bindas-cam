@@ -117,28 +117,30 @@ sealed class CaptureMode(
     data object Webcam : CaptureMode("webcam", "Webcam", isVideo = true, experimental = true)
 
     companion object {
-        /** Primary modes displayed in the bottom carousel. */
-        val carouselModes: List<CaptureMode> = listOf(
-            StandardPhoto,
-            Portrait(),
-            LensStyle(),
-            Night(),
-            Astro(),
-            Panorama(),
-            Macro(),
-            ProManual(),
-            StandardVideo(),
-            SlowMotion(),
-            TimeLapse(),
-            Cinema(),
-            HdrFusion,
-            LongExposure(),
-            TiltShift(),
-            BurstLive,
-            DualCam(),
-            ChromaKey,
-            Webcam
-        )
+        /** Primary modes displayed in the bottom carousel (lazy to avoid JVM sealed-class <clinit> cycle). */
+        val carouselModes: List<CaptureMode> by lazy {
+            listOf(
+                StandardPhoto,
+                Portrait(),
+                LensStyle(),
+                Night(),
+                Astro(),
+                Panorama(),
+                Macro(),
+                ProManual(),
+                StandardVideo(),
+                SlowMotion(),
+                TimeLapse(),
+                Cinema(),
+                HdrFusion,
+                LongExposure(),
+                TiltShift(),
+                BurstLive,
+                DualCam(),
+                ChromaKey,
+                Webcam
+            )
+        }
     }
 }
 
