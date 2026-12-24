@@ -2,6 +2,7 @@ package com.bindascam.data
 
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -29,7 +30,8 @@ data class CameraAppSettings(
     val dateStampEnabled: Boolean = false,
     val rawPlusJpeg: Boolean = false,
     val thermalGuardEnabled: Boolean = true,
-    val saveEditRecipeSidecar: Boolean = true
+    val saveEditRecipeSidecar: Boolean = true,
+    val aiUpscaleFactor: Int = 8
 )
 
 /**
@@ -51,6 +53,7 @@ class SettingsRepository(
     private val KEY_RAW_JPEG = booleanPreferencesKey("raw_plus_jpeg")
     private val KEY_THERMAL = booleanPreferencesKey("thermal_guard")
     private val KEY_SIDECAR = booleanPreferencesKey("save_recipe_sidecar")
+    private val KEY_AI_UPSCALE = intPreferencesKey("ai_upscale_factor")
     private val KEY_USER_PRESETS = stringPreferencesKey("user_presets_json")
 
     val settingsFlow: Flow<CameraAppSettings> = context.bindasCamDataStore.data.map { p ->
@@ -69,7 +72,8 @@ class SettingsRepository(
             dateStampEnabled = p[KEY_DATE_STAMP] ?: false,
             rawPlusJpeg = p[KEY_RAW_JPEG] ?: false,
             thermalGuardEnabled = p[KEY_THERMAL] ?: true,
-            saveEditRecipeSidecar = p[KEY_SIDECAR] ?: true
+            saveEditRecipeSidecar = p[KEY_SIDECAR] ?: true,
+            aiUpscaleFactor = p[KEY_AI_UPSCALE] ?: 8
         )
     }
 
@@ -92,7 +96,8 @@ class SettingsRepository(
                 dateStampEnabled = p[KEY_DATE_STAMP] ?: false,
                 rawPlusJpeg = p[KEY_RAW_JPEG] ?: false,
                 thermalGuardEnabled = p[KEY_THERMAL] ?: true,
-                saveEditRecipeSidecar = p[KEY_SIDECAR] ?: true
+                saveEditRecipeSidecar = p[KEY_SIDECAR] ?: true,
+                aiUpscaleFactor = p[KEY_AI_UPSCALE] ?: 8
             )
             val next = transform(cur)
             p[KEY_DARK_THEME] = next.darkProTheme
@@ -108,6 +113,7 @@ class SettingsRepository(
             p[KEY_RAW_JPEG] = next.rawPlusJpeg
             p[KEY_THERMAL] = next.thermalGuardEnabled
             p[KEY_SIDECAR] = next.saveEditRecipeSidecar
+            p[KEY_AI_UPSCALE] = next.aiUpscaleFactor
         }
     }
 

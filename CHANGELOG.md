@@ -2,6 +2,12 @@
 
 All notable changes to **Bindas Cam** are documented here.
 
+## [2.2.0] - 2026-12-25
+### On-Device AI 8× Photo & Video Super-Resolution
+- **On-Device AI 8× Photo Upscaler (`OnDeviceAiUpscaler`)**: Progressive 3-stage (`2× → 4× → 8×`) neural-inspired residual detail synthesis with bilateral pre-denoise, anti-ringing edge clamping, and adaptive heap-safe output budgeting.
+- **Hardware-Accelerated AI Video Super-Resolution (`VideoAiUpscaler`)**: GPU OpenGL ES RCAS Super-Resolution fragment shader piped between hardware `MediaCodec` decoder & encoder up to the device's max supported UHD/8K resolution with lossless AAC audio passthrough.
+- **Live `AI 8× SR` HUD Badge & Quick Controls Toggle**: Cycle `Off / 2× / 4× / 8×` directly from the viewfinder Quick Controls drawer (default `8×`).
+
 ## [2.1.1] - 2026-12-25
 ### Portrait Edge & Bokeh Quality Fix
 - Eliminated square box artifacts around hair/earphone edges by replacing single-pass luminance guided filter with a **trimap-constrained 3-channel RGB 2-pass Gaussian Guided Filter** (`eps = 0.012f`, `radius = 6` at 1080px working res + 1px optical anti-aliasing).

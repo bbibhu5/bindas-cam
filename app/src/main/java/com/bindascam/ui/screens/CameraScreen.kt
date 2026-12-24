@@ -426,6 +426,9 @@ fun CameraScreen(
             if (settings.showHistogram) {
                 LiveHistogramMiniCard(telemetry = telemetry)
             }
+            if (settings.aiUpscaleFactor > 1) {
+                HudBadge(text = "AI ${settings.aiUpscaleFactor}× SR", color = ScopeEmerald)
+            }
             if (uiState.aeAfLocked) {
                 HudBadge(text = "AE/AF LOCK", color = HasselbladAmber)
             }
@@ -744,6 +747,21 @@ private fun QuickSettingsCard(
                         selected = settings.showHorizonLevel,
                         onClick = { onUpdateSettings { it.copy(showHorizonLevel = !it.showHorizonLevel) } },
                         label = { Text("Level Coach") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = settings.aiUpscaleFactor > 1,
+                        onClick = {
+                            val next = when (settings.aiUpscaleFactor) {
+                                1 -> 2
+                                2 -> 4
+                                4 -> 8
+                                else -> 1
+                            }
+                            onUpdateSettings { it.copy(aiUpscaleFactor = next) }
+                        },
+                        label = { Text(if (settings.aiUpscaleFactor <= 1) "AI SR: Off" else "AI SR: ${settings.aiUpscaleFactor}×") }
                     )
                 }
                 item {

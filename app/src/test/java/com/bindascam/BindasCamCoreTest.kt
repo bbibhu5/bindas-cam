@@ -6,6 +6,7 @@ import com.bindascam.domain.model.CaptureMode
 import com.bindascam.domain.model.ColorGradeConfig
 import com.bindascam.domain.processing.ComputationalPhotoPipeline
 import com.bindascam.domain.processing.LiveScopeAnalyzer
+import com.bindascam.domain.processing.OnDeviceAiUpscaler
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -107,5 +108,16 @@ class BindasCamCoreTest {
             assertTrue("Mode id should not be blank", mode.id.isNotBlank())
             assertTrue("Mode label should not be blank", mode.label.isNotBlank())
         }
+    }
+
+    @Test
+    fun onDeviceAiUpscaler_preservesAspectAndRespectsSafeCap() {
+        val (w8, h8) = OnDeviceAiUpscaler.computeSafeTargetDimensions(600, 800, factor = 8, maxOutputEdge = 6400)
+        assertEquals(4800, w8)
+        assertEquals(6400, h8)
+
+        val (cappedW, cappedH) = OnDeviceAiUpscaler.computeSafeTargetDimensions(3000, 4000, factor = 8, maxOutputEdge = 6400)
+        assertEquals(4800, cappedW)
+        assertEquals(6400, cappedH)
     }
 }

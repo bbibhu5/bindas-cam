@@ -23,7 +23,9 @@ import com.bindascam.domain.model.ColorGradeConfig
 import com.bindascam.domain.model.FlashMode
 import com.bindascam.domain.model.OpticalLensStyle
 import com.bindascam.domain.processing.ComputationalPhotoPipeline
+import com.bindascam.domain.processing.OnDeviceAiUpscaler
 import com.bindascam.domain.processing.PortraitMattingEngine
+import com.bindascam.domain.processing.VideoAiUpscaler
 import com.bindascam.domain.processing.LiveScopeTelemetry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -375,7 +377,29 @@ class CameraViewModel(
             cameraEngine.toggleVideoRecording(
                 enableAudio = hasAudioPermission,
                 onSaved = { uri ->
-                    _uiState.update { it.copy(lastCapturedUri = uri, statusMessage = "Video saved to DCIM/BindasCam") }
+                    val aiFactor = settings.value.aiUpscaleFactor
+                    if (aiFactor > 1) {
+                        viewModelScope.launch {
+                            _uiState.update { it.copy(isCapturing = true, captureProgressLabel = "AI ${aiFactor}× Video Upscaling...") }
+                            val res = VideoAiUpscaler.upscaleVideoUri(context, uri, aiFactor) { step ->
+                                _uiState.update { it.copy(captureProgressLabel = step) }
+                            }
+                            _uiState.update {
+                                it.copy(
+                                    isCapturing = false,
+                                    captureProgressLabel = null,
+                                    lastCapturedUri = res.outputUri,
+                                    statusMessage = if (res.upscaled) {
+                                        "AI ${aiFactor}× Video saved (${res.outputWidth}×${res.outputHeight})"
+                                    } else {
+                                        "Video saved to DCIM/BindasCam"
+                                    }
+                                )
+                            }
+                        }
+                    } else {
+                        _uiState.update { it.copy(lastCapturedUri = uri, statusMessage = "Video saved to DCIM/BindasCam") }
+                    }
                 },
                 onError = { err ->
                     _uiState.update { it.copy(statusMessage = err) }
@@ -492,15 +516,24 @@ class CameraViewModel(
                     }
                 }
 
+                val aiFactor = activeSettings.aiUpscaleFactor
+                val outputBitmap = if (aiFactor > 1) {
+                    OnDeviceAiUpscaler.upscalePhoto(finalBitmap, aiFactor) { step ->
+                        _uiState.update { it.copy(captureProgressLabel = step) }
+                    }
+                } else {
+                    finalBitmap
+                }
                 val recipe = if (activeSettings.saveEditRecipeSidecar) grade else null
+                val outDims = "${outputBitmap.width}×${outputBitmap.height}"
                 withContext(Dispatchers.IO) {
-                    mediaStoreRepository.saveJpegPhoto(finalBitmap, mode.id, recipe)
+                    mediaStoreRepository.saveJpegPhoto(outputBitmap, mode.id, recipe)
                 }
                     .onSuccess { uri ->
                         _uiState.update {
                             it.copy(
                                 lastCapturedUri = uri,
-                                statusMessage = "${mode.label} saved to DCIM/BindasCam"
+                                statusMessage = if (aiFactor > 1) "${mode.label} AI ${aiFactor}× saved ($outDims)" else "${mode.label} saved ($outDims)"
                             )
                         }
                     }
