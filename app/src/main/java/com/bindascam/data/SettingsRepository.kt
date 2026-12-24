@@ -7,12 +7,9 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.bindascam.domain.model.ColorGradeConfig
 import com.bindascam.domain.model.GridOverlayMode
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
-import javax.inject.Inject
-import javax.inject.Singleton
 
 private val Context.bindasCamDataStore by preferencesDataStore(name = "bindas_cam_settings")
 
@@ -38,9 +35,8 @@ data class CameraAppSettings(
 /**
  * Offline-first DataStore repository for Bindas Cam settings and user-defined JSON presets.
  */
-@Singleton
-class SettingsRepository @Inject constructor(
-    @ApplicationContext private val context: Context
+class SettingsRepository(
+    private val context: Context
 ) {
     private val KEY_DARK_THEME = booleanPreferencesKey("dark_pro_theme")
     private val KEY_ONBOARDING = booleanPreferencesKey("onboarding_done")

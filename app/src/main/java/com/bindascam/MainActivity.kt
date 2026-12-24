@@ -9,7 +9,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -27,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.ViewModelProvider
 import com.bindascam.ui.screens.CameraScreen
 import com.bindascam.ui.screens.ColorGradingSheet
 import com.bindascam.ui.screens.OnboardingScreen
@@ -34,24 +34,25 @@ import com.bindascam.ui.screens.PresetsScreen
 import com.bindascam.ui.screens.SettingsScreen
 import com.bindascam.ui.theme.BindasCamTheme
 import com.bindascam.ui.viewmodel.CameraViewModel
-import dagger.hilt.android.AndroidEntryPoint
+import com.bindascam.ui.viewmodel.CameraViewModelFactory
 
 private enum class ActiveScreen { CAMERA, PRESETS, SETTINGS }
 
 /**
- * Single-activity Compose entrypoint hosting Bindas Cam's onboarding, camera viewfinder,
- * studio color grading sheet, aesthetic presets gallery, and hardware settings.
- * Uses ComponentActivity's native `by viewModels()` delegate for reliable Hilt injection
- * across Android 12–18 release builds.
+ * Single-activity Compose entrypoint for Bindas Cam (zero Hilt, AGC-inspired stability).
+ * Uses explicit [CameraViewModelFactory] backed by [BindasCamApp.container].
  */
-@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
-    private val vm: CameraViewModel by viewModels()
+    private val vm: CameraViewModel by lazy {
+        val factory = CameraViewModelFactory(application as BindasCamApp)
+        ViewModelProvider(this, factory)[CameraViewModel::class.java]
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        runCatching { enableEdgeToEdge() }
+
         setContent {
             val uiState by vm.uiState.collectAsState()
             val settings by vm.settings.collectAsState()
@@ -120,6 +121,8 @@ class MainActivity : ComponentActivity() {
                                 hasAudioPermission = hasAudioPerm,
                                 onSelectMode = vm::selectMode,
                                 onSelectStyle = vm::selectOpticalStyle,
+                                onToggleLutStrip = vm::toggleLutStrip,
+                                onApplyQuickLook = vm::applyQuickLook,
                                 onFlipCamera = vm::flipCamera,
                                 onCycleFlash = vm::cycleFlash,
                                 onCycleTimer = vm::cycleTimer,
@@ -130,6 +133,7 @@ class MainActivity : ComponentActivity() {
                                 onUpdatePortrait = vm::updatePortrait,
                                 onUpdateSettings = vm::updateSettings,
                                 onTriggerCapture = { vm.triggerCapture(hasAudioPerm) },
+                                onCameraError = vm::reportError,
                                 onOpenColorGrading = { showColorSheet = true },
                                 onOpenPresets = { activeScreen = ActiveScreen.PRESETS },
                                 onOpenSettings = { activeScreen = ActiveScreen.SETTINGS }

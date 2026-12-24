@@ -37,7 +37,6 @@ import com.bindascam.domain.model.FlashMode
 import com.bindascam.domain.model.VideoResolution
 import com.bindascam.domain.processing.LiveScopeAnalyzer
 import com.bindascam.domain.processing.LiveScopeTelemetry
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -48,8 +47,6 @@ import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -58,9 +55,8 @@ import kotlin.coroutines.resumeWithException
  * Handles front/back camera binding, Preview, ImageCapture, ImageAnalysis (live scopes),
  * VideoCapture, manual Camera2 controls (ISO, shutter, focus distance), zoom, flash, and tap-to-focus.
  */
-@Singleton
-class CameraEngine @Inject constructor(
-    @ApplicationContext private val context: Context
+class CameraEngine(
+    private val context: Context
 ) {
     private val analysisExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val captureExecutor: ExecutorService = Executors.newSingleThreadExecutor()

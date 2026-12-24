@@ -5,9 +5,6 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.os.Build
 import android.os.PowerManager
-import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Hardware capability profile for a single camera sensor or logical multi-camera.
@@ -34,9 +31,8 @@ data class DeviceCameraCapabilities(
  * Probes [CameraCharacteristics] and [PowerManager] thermal headroom so every Bindas Cam
  * feature degrades gracefully without crashing on unsupported hardware.
  */
-@Singleton
-class DeviceCapabilityProber @Inject constructor(
-    @ApplicationContext private val context: Context
+class DeviceCapabilityProber(
+    private val context: Context
 ) {
     /** Probes back and front primary cameras and returns their hardware capabilities. */
     fun probeCameras(): List<DeviceCameraCapabilities> = runCatching {

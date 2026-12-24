@@ -2,11 +2,26 @@
 
 All notable changes to **Bindas Cam** are documented here.
 
-## [1.0.0] - 2026-12-25
-### Added
-- Clean MVVM architecture (`camera/core`, `domain`, `data`, `ui`) with Hilt DI, Jetpack Compose Material 3, and DataStore.
-- `CameraEngine` (CameraX 1.4.0 + Camera2 Interop) and `DeviceCapabilityProber` with thermal guard.
-- Complete `CaptureMode` hierarchy: Standard Photo, Portrait (f/1.4–f/16 bokeh + depth PNG + Studio Relighting), Optical Lens Styles (Leica, Hasselblad, Sony), Pro Manual, Night, Astro (500-Rule + star stacking), Panorama, Macro Focus Stacking, HDR+, Long Exposure, Tilt-Shift, Burst, Standard Video, Slow-Mo, Time-Lapse, and Cinema 24fps.
-- Studio Color Grading engine (`ComputationalPhotoPipeline` + OpenGL ES 3.0 `GlColorGradeRenderer`) and `.cube` 3D LUT parser/exporter (`CubeLutParser`).
-- Live viewfinder scopes (`LiveScopeAnalyzer`): Histogram, Focus Peaking sharpness meter, Zebra overexposure alert, Horizon level.
-- Shareable JSON presets, Dark Pro / Light theme, onboarding permission flow, unit tests, and GitHub Actions CI + Release AAB/APK workflows.
+## [2.0.0] - 2026-12-25
+### Architecture & Stability (Zero-Crash Overhaul)
+- **Removed Hilt & KSP completely**: Replaced with a zero-codegen `AppContainer` + `CameraViewModelFactory` (inspired by AGC Camera's clean `CameraApp` architecture), eliminating Hilt/KSP/R8 runtime crashes across Android 12–18 release APKs.
+- **Added AGC-Inspired Failsafe `CrashActivity`**: Runs in an isolated `:crash` process so any unexpected OEM/ROM exception displays a clean diagnostic screen with **Copy Log** and **Restart Camera** instead of silently closing.
+- **Switched Viewfinder to `PreviewView.ImplementationMode.COMPATIBLE` (`TextureView`)**: Prevents SurfaceView Compose lifecycle crashes on OxygenOS/ColorOS/OneUI Android 12–18.
+- **Updated `LocalLifecycleOwner`** to `androidx.lifecycle.compose.LocalLifecycleOwner` and moved heavy bitmap processing strictly onto `Dispatchers.Default` / `Dispatchers.IO`.
+
+### AGC Camera-Inspired Pro Features
+- **Quick LUT Selector Strip**: One-tap viewfinder LUT bar with `Natural`, `Vivid`, `Leica Q3 B&W`, `Pale Teal-Orange`, `Warm Portrait`, `Leica Summilux`, `Hasselblad`, and `Sony Cinema`.
+- **Adobe Lightroom `.xmp` Preset Import**: Built-in `XmpPresetParser` reads `crs:*` attributes from `.xmp` files alongside `.cube` 3D LUTs and JSON recipes.
+- **Quick Controls Drawer**: Instant viewfinder overlay for Flash, Timer, Grid, Live Histogram, Horizon Level Coach, Watermark, Focus Peaking, and Zebra.
+- **Live Accelerometer Horizon Level Coach**: Real-time tilt bar that snaps emerald green within `±1.5°`.
+- **Countdown Overlay (`3 · 2 · 1`) & Dynamic Lens Zoom Pills** (`0.6x / 1x / 2x / 5x` clamped to real sensor hardware).
+
+## [1.0.2] - 2026-12-24
+- Disabled R8 minification/shrinking on release builds to prevent Hilt/CameraX stripping.
+- Added `CameraEngine` `hasCamera` + 3-stream-to-2-stream fallback.
+
+## [1.0.1] - 2026-12-24
+- Implemented `CameraXConfig.Provider`, background `probeCameras()`, Android 12–18 manifest & 16 KB alignment fixes.
+
+## [1.0.0] - 2026-12-24
+- Initial open-source release of Bindas Cam.

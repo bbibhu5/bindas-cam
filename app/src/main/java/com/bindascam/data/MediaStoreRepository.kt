@@ -8,7 +8,6 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import com.bindascam.domain.model.ColorGradeConfig
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -16,16 +15,13 @@ import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Saves JPEGs, PNG depth sidecars, non-destructive JSON grading recipes, and exported `.cube`
  * LUT files into Android MediaStore (`DCIM/BindasCam` & `Documents/BindasCam`).
  */
-@Singleton
-class MediaStoreRepository @Inject constructor(
-    @ApplicationContext private val context: Context
+class MediaStoreRepository(
+    private val context: Context
 ) {
     /** Saves a final JPEG photo to `DCIM/BindasCam` and optionally writes a JSON edit recipe sidecar. */
     suspend fun saveJpegPhoto(

@@ -1,6 +1,7 @@
 package com.bindascam
 
 import com.bindascam.domain.lut.CubeLutParser
+import com.bindascam.domain.lut.XmpPresetParser
 import com.bindascam.domain.model.ColorGradeConfig
 import com.bindascam.domain.processing.ComputationalPhotoPipeline
 import com.bindascam.domain.processing.LiveScopeAnalyzer
@@ -9,8 +10,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Unit tests verifying Bindas Cam's core LUT, color grading JSON, Astro 500-rule,
- * and real-time scope math.
+ * Unit tests verifying Bindas Cam's core LUT, Adobe XMP preset parser, color grading JSON,
+ * Astro 500-rule, and real-time scope math.
  */
 class BindasCamCoreTest {
 
@@ -30,6 +31,37 @@ class BindasCamCoreTest {
         assertEquals(0.37f, out[0], 0.01f)
         assertEquals(0.62f, out[1], 0.01f)
         assertEquals(0.85f, out[2], 0.01f)
+    }
+
+    @Test
+    fun xmpPresetParser_parsesAdobeLightroomXmp() {
+        val sampleXmp = """
+            <x:xmpmeta xmlns:x="adobe:ns:meta/">
+             <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+              <rdf:Description xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/"
+                crs:PresetName="Warm Portrait"
+                crs:Exposure2012="+0.30"
+                crs:Contrast2012="+15"
+                crs:Highlights2012="-25"
+                crs:Shadows2012="+30"
+                crs:Temperature="7200"
+                crs:Tint="+8"
+                crs:Vibrance="+20"
+                crs:Saturation="+5"
+                crs:PostCropVignetteAmount="-25"
+                crs:GrainAmount="10" />
+             </rdf:RDF>
+            </x:xmpmeta>
+        """.trimIndent()
+
+        val parsed = XmpPresetParser.parse(sampleXmp).getOrThrow()
+        assertEquals("Warm Portrait", parsed.name)
+        assertEquals(0.30f, parsed.exposureEv, 0.001f)
+        assertEquals(0.15f, parsed.contrast, 0.001f)
+        assertEquals(-0.25f, parsed.highlights, 0.001f)
+        assertEquals(0.30f, parsed.shadows, 0.001f)
+        assertEquals(0.25f, parsed.vignetteAmount, 0.001f)
+        assertEquals(0.10f, parsed.grainAmount, 0.001f)
     }
 
     @Test

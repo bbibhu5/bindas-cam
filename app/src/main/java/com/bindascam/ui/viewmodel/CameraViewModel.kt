@@ -5,7 +5,9 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.bindascam.BindasCamApp
 import com.bindascam.camera.core.CameraEngine
 import com.bindascam.camera.core.DeviceCameraCapabilities
 import com.bindascam.camera.core.DeviceCapabilityProber
@@ -14,19 +16,16 @@ import com.bindascam.data.MediaStoreRepository
 import com.bindascam.data.SettingsRepository
 import com.bindascam.domain.lut.CubeLut3D
 import com.bindascam.domain.lut.CubeLutParser
+import com.bindascam.domain.lut.XmpPresetParser
 import com.bindascam.domain.model.AstroStackMode
 import com.bindascam.domain.model.CaptureMode
 import com.bindascam.domain.model.ColorGradeConfig
 import com.bindascam.domain.model.FlashMode
 import com.bindascam.domain.model.OpticalLensStyle
-import com.bindascam.domain.model.StudioLightRig
 import com.bindascam.domain.processing.ComputationalPhotoPipeline
 import com.bindascam.domain.processing.LiveScopeTelemetry
-import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -34,22 +33,25 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
+import kotlinx.coroutines.withContext
 
 /**
- * Immutable UI state backing the Bindas Cam viewfinder, pro controls, color grading, and HUDs.
+ * Immutable UI state backing Bindas Cam's AGC-inspired viewfinder, pro controls,
+ * quick LUT strip, studio color grading, countdown overlay, and hardware HUDs.
  */
 data class CameraUiState(
     val activeMode: CaptureMode = CaptureMode.StandardPhoto,
     val useFrontCamera: Boolean = false,
     val flashMode: FlashMode = FlashMode.OFF,
     val timerSeconds: Int = 0, // 0, 3, 10
+    val countdownRemaining: Int = 0,
     val zoomRatio: Float = 1.0f,
     val exposureEv: Float = 0f,
     val aeAfLocked: Boolean = false,
     val activeStyle: OpticalLensStyle = OpticalLensStyle.NONE,
     val colorGrade: ColorGradeConfig = ColorGradeConfig(),
     val activeLutName: String = "",
+    val showLutStrip: Boolean = false,
     val splitPreviewEnabled: Boolean = false,
     val isCapturing: Boolean = false,
     val captureProgressLabel: String? = null,
@@ -60,12 +62,28 @@ data class CameraUiState(
 )
 
 /**
+ * Zero-Hilt ViewModelProvider.Factory so release builds never suffer DI reflection crashes.
+ */
+class CameraViewModelFactory(private val app: BindasCamApp) : ViewModelProvider.Factory {
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        val c = app.container
+        return CameraViewModel(
+            context = app.applicationContext,
+            cameraEngine = c.cameraEngine,
+            capabilityProber = c.capabilityProber,
+            settingsRepository = c.settingsRepository,
+            mediaStoreRepository = c.mediaStoreRepository
+        ) as T
+    }
+}
+
+/**
  * Main MVVM [ViewModel] coordinating [CameraEngine], [ComputationalPhotoPipeline],
  * [SettingsRepository], and [MediaStoreRepository].
  */
-@HiltViewModel
-class CameraViewModel @Inject constructor(
-    @ApplicationContext private val context: Context,
+class CameraViewModel(
+    private val context: Context,
     val cameraEngine: CameraEngine,
     private val capabilityProber: DeviceCapabilityProber,
     private val settingsRepository: SettingsRepository,
@@ -89,7 +107,9 @@ class CameraViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             val (probed, thermal) = withContext(Dispatchers.IO) {
-                capabilityProber.probeCameras() to capabilityProber.isThermallyThrottled()
+                runCatching {
+                    capabilityProber.probeCameras() to capabilityProber.isThermallyThrottled()
+                }.getOrDefault(listOf(DeviceCameraCapabilities()) to false)
             }
             _uiState.update {
                 it.copy(
@@ -111,7 +131,7 @@ class CameraViewModel @Inject constructor(
                 activeMode = mode,
                 activeStyle = if (mode is CaptureMode.LensStyle) mode.style else it.activeStyle,
                 colorGrade = nextGrade,
-                thermalWarning = capabilityProber.isThermallyThrottled()
+                thermalWarning = runCatching { capabilityProber.isThermallyThrottled() }.getOrDefault(false)
             )
         }
     }
@@ -121,10 +141,29 @@ class CameraViewModel @Inject constructor(
         _uiState.update {
             it.copy(
                 activeStyle = style,
+                activeLutName = if (style == OpticalLensStyle.NONE) "" else style.label,
                 colorGrade = grade.copy(
                     watermarkEnabled = settings.value.watermarkEnabled,
                     dateStampEnabled = settings.value.dateStampEnabled
                 )
+            )
+        }
+    }
+
+    fun toggleLutStrip() {
+        _uiState.update { it.copy(showLutStrip = !it.showLutStrip) }
+    }
+
+    fun applyQuickLook(look: ColorGradeConfig) {
+        activeCubeLut = null
+        _uiState.update {
+            it.copy(
+                colorGrade = look.copy(
+                    watermarkEnabled = settings.value.watermarkEnabled,
+                    dateStampEnabled = settings.value.dateStampEnabled
+                ),
+                activeLutName = if (look.name == "Natural") "" else look.name,
+                statusMessage = "LUT: ${look.name}"
             )
         }
     }
@@ -137,6 +176,7 @@ class CameraViewModel @Inject constructor(
         _uiState.update {
             it.copy(
                 colorGrade = preset,
+                activeLutName = preset.name,
                 statusMessage = "Applied preset: ${preset.name}"
             )
         }
@@ -158,35 +198,68 @@ class CameraViewModel @Inject constructor(
     }
 
     fun importPresetJson(rawJson: String) {
-        ColorGradeConfig.fromJson(rawJson)
+        val trimmed = rawJson.trim()
+        val parsed = if (trimmed.startsWith("<")) {
+            XmpPresetParser.parse(trimmed)
+        } else {
+            ColorGradeConfig.fromJson(trimmed)
+        }
+        parsed
             .onSuccess { preset ->
                 viewModelScope.launch {
                     settingsRepository.saveUserPreset(preset)
-                    _uiState.update { it.copy(colorGrade = preset, statusMessage = "Imported preset: ${preset.name}") }
+                    _uiState.update {
+                        it.copy(
+                            colorGrade = preset,
+                            activeLutName = preset.name,
+                            statusMessage = "Imported preset: ${preset.name}"
+                        )
+                    }
                 }
             }
             .onFailure { err ->
-                _uiState.update { it.copy(statusMessage = "Invalid preset JSON: ${err.message}") }
+                _uiState.update { it.copy(statusMessage = "Invalid preset: ${err.message}") }
             }
     }
 
     fun importCubeLutFromUri(uri: Uri) {
         viewModelScope.launch {
-            runCatching {
-                val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText()
-                    ?: error("Unable to read .cube file")
-                CubeLutParser.parse(text).getOrThrow()
-            }.onSuccess { lut ->
-                activeCubeLut = lut
-                _uiState.update {
-                    it.copy(
-                        activeLutName = lut.title,
-                        colorGrade = it.colorGrade.copy(lutName = lut.title, lutIntensity = 1f),
-                        statusMessage = "Loaded ${lut.size}³ LUT: ${lut.title}"
-                    )
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText()
+                        ?: error("Unable to read file")
+                    if (text.contains("crs:") || text.trimStart().startsWith("<x:xmpmeta") || text.trimStart().startsWith("<rdf:")) {
+                        val xmpPreset = XmpPresetParser.parse(text).getOrThrow()
+                        Pair<CubeLut3D?, ColorGradeConfig?>(null, xmpPreset)
+                    } else {
+                        val lut = CubeLutParser.parse(text).getOrThrow()
+                        Pair<CubeLut3D?, ColorGradeConfig?>(lut, null)
+                    }
+                }
+            }
+            result.onSuccess { (lut, xmpPreset) ->
+                if (xmpPreset != null) {
+                    activeCubeLut = null
+                    settingsRepository.saveUserPreset(xmpPreset)
+                    _uiState.update {
+                        it.copy(
+                            colorGrade = xmpPreset,
+                            activeLutName = xmpPreset.name,
+                            statusMessage = "Loaded XMP Preset: ${xmpPreset.name}"
+                        )
+                    }
+                } else if (lut != null) {
+                    activeCubeLut = lut
+                    _uiState.update {
+                        it.copy(
+                            activeLutName = lut.title,
+                            colorGrade = it.colorGrade.copy(lutName = lut.title, lutIntensity = 1f),
+                            statusMessage = "Loaded ${lut.size}³ LUT: ${lut.title}"
+                        )
+                    }
                 }
             }.onFailure { err ->
-                _uiState.update { it.copy(statusMessage = "LUT import failed: ${err.message}") }
+                _uiState.update { it.copy(statusMessage = "Import failed: ${err.message}") }
             }
         }
     }
@@ -194,12 +267,14 @@ class CameraViewModel @Inject constructor(
     fun exportMasterLut() {
         viewModelScope.launch {
             val grade = _uiState.value.colorGrade
-            val lut = CubeLutParser.generateProcedural(title = grade.name, size = 17) { r, g, b ->
-                val expMult = Math.pow(2.0, grade.exposureEv.toDouble()).toFloat()
-                val nr = (r * expMult * (1f + grade.temperature * 0.18f)).coerceIn(0f, 1f)
-                val ng = (g * expMult * (1f - grade.tint * 0.10f)).coerceIn(0f, 1f)
-                val nb = (b * expMult * (1f - grade.temperature * 0.18f)).coerceIn(0f, 1f)
-                Triple(nr, ng, nb)
+            val lut = withContext(Dispatchers.Default) {
+                CubeLutParser.generateProcedural(title = grade.name, size = 17) { r, g, b ->
+                    val expMult = Math.pow(2.0, grade.exposureEv.toDouble()).toFloat()
+                    val nr = (r * expMult * (1f + grade.temperature * 0.18f)).coerceIn(0f, 1f)
+                    val ng = (g * expMult * (1f - grade.tint * 0.10f)).coerceIn(0f, 1f)
+                    val nb = (b * expMult * (1f - grade.temperature * 0.18f)).coerceIn(0f, 1f)
+                    Triple(nr, ng, nb)
+                }
             }
             val cubeText = CubeLutParser.exportToCubeString(lut)
             mediaStoreRepository.exportCubeLutFile(grade.name, cubeText)
@@ -277,13 +352,17 @@ class CameraViewModel @Inject constructor(
         _uiState.update { it.copy(statusMessage = null) }
     }
 
+    fun reportError(message: String) {
+        _uiState.update { it.copy(statusMessage = message) }
+    }
+
     /**
      * Executes the active photo or video capture pipeline off the main thread.
      */
     fun triggerCapture(hasAudioPermission: Boolean) {
         val mode = _uiState.value.activeMode
         if (mode.isVideo) {
-            if (settings.value.thermalGuardEnabled && capabilityProber.isThermallyThrottled()) {
+            if (settings.value.thermalGuardEnabled && runCatching { capabilityProber.isThermallyThrottled() }.getOrDefault(false)) {
                 _uiState.update {
                     it.copy(
                         thermalWarning = true,
@@ -308,13 +387,14 @@ class CameraViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isCapturing = true) }
             try {
-                // Optional countdown timer
+                // AGC-style countdown overlay
                 val timer = _uiState.value.timerSeconds
                 if (timer > 0) {
                     for (sec in timer downTo 1) {
-                        _uiState.update { it.copy(captureProgressLabel = "Timer: ${sec}s") }
+                        _uiState.update { it.copy(countdownRemaining = sec, captureProgressLabel = "Timer: ${sec}s") }
                         delay(1000)
                     }
+                    _uiState.update { it.copy(countdownRemaining = 0) }
                 }
 
                 val activeSettings = settings.value
@@ -327,74 +407,94 @@ class CameraViewModel @Inject constructor(
                     is CaptureMode.Portrait -> {
                         _uiState.update { it.copy(captureProgressLabel = "Estimating depth & bokeh...") }
                         val raw = cameraEngine.captureBitmap()
-                        val (portraitBmp, depthBmp) = ComputationalPhotoPipeline.applyPortraitBokeh(
-                            source = raw,
-                            apertureFStop = mode.apertureFStop,
-                            relightRig = mode.relightRig
-                        )
-                        if (mode.saveDepthSidecar) {
-                            mediaStoreRepository.saveDepthSidecarPng(depthBmp, "PORTRAIT")
+                        withContext(Dispatchers.Default) {
+                            val (portraitBmp, depthBmp) = ComputationalPhotoPipeline.applyPortraitBokeh(
+                                source = raw,
+                                apertureFStop = mode.apertureFStop,
+                                relightRig = mode.relightRig
+                            )
+                            if (mode.saveDepthSidecar) {
+                                mediaStoreRepository.saveDepthSidecarPng(depthBmp, "PORTRAIT")
+                            }
+                            ComputationalPhotoPipeline.applyColorGrade(portraitBmp, grade, activeCubeLut, Build.MODEL)
                         }
-                        ComputationalPhotoPipeline.applyColorGrade(portraitBmp, grade, activeCubeLut, Build.MODEL)
                     }
 
                     is CaptureMode.Night -> {
                         val frames = captureMultiFrames(mode.frameCount.coerceIn(2, 6), "Night frame")
                         _uiState.update { it.copy(captureProgressLabel = "Aligning & denoising...") }
-                        val fused = ComputationalPhotoPipeline.fuseMultiFrameStack(frames, AstroStackMode.MEDIAN, nightHighlightRolloff = true)
-                        ComputationalPhotoPipeline.applyColorGrade(fused, grade, activeCubeLut, Build.MODEL)
+                        withContext(Dispatchers.Default) {
+                            val fused = ComputationalPhotoPipeline.fuseMultiFrameStack(frames, AstroStackMode.MEDIAN, nightHighlightRolloff = true)
+                            ComputationalPhotoPipeline.applyColorGrade(fused, grade, activeCubeLut, Build.MODEL)
+                        }
                     }
 
                     is CaptureMode.Astro -> {
                         val frames = captureMultiFrames(mode.totalFrames.coerceIn(3, 8), "Astro star frame", delayMs = 350L)
                         _uiState.update { it.copy(captureProgressLabel = "Stacking starfield...") }
-                        val stacked = ComputationalPhotoPipeline.fuseMultiFrameStack(frames, mode.stackMode, nightHighlightRolloff = false)
-                        ComputationalPhotoPipeline.applyColorGrade(stacked, grade, activeCubeLut, Build.MODEL)
+                        withContext(Dispatchers.Default) {
+                            val stacked = ComputationalPhotoPipeline.fuseMultiFrameStack(frames, mode.stackMode, nightHighlightRolloff = true)
+                            ComputationalPhotoPipeline.applyColorGrade(stacked, grade, activeCubeLut, Build.MODEL)
+                        }
                     }
 
                     is CaptureMode.Macro -> {
-                        val frames = captureMultiFrames(mode.stackFrames.coerceIn(2, 5), "Focus bracket")
+                        val frames = captureMultiFrames(mode.stackFrames.coerceIn(2, 5), "Macro focus slice", delayMs = 150L)
                         _uiState.update { it.copy(captureProgressLabel = "Focus stacking...") }
-                        val stacked = ComputationalPhotoPipeline.focusStackFrames(frames)
-                        ComputationalPhotoPipeline.applyColorGrade(stacked, grade, activeCubeLut, Build.MODEL)
+                        withContext(Dispatchers.Default) {
+                            val sharp = ComputationalPhotoPipeline.focusStackFrames(frames)
+                            ComputationalPhotoPipeline.applyColorGrade(sharp, grade, activeCubeLut, Build.MODEL)
+                        }
                     }
 
                     is CaptureMode.Panorama -> {
                         val frames = captureMultiFrames(3, "Pano strip", delayMs = 450L)
                         _uiState.update { it.copy(captureProgressLabel = "Blending panorama...") }
-                        val pano = ComputationalPhotoPipeline.stitchHorizontalPanorama(frames)
-                        ComputationalPhotoPipeline.applyColorGrade(pano, grade, activeCubeLut, Build.MODEL)
+                        withContext(Dispatchers.Default) {
+                            val pano = ComputationalPhotoPipeline.stitchHorizontalPanorama(frames)
+                            ComputationalPhotoPipeline.applyColorGrade(pano, grade, activeCubeLut, Build.MODEL)
+                        }
                     }
 
                     is CaptureMode.TiltShift -> {
                         _uiState.update { it.copy(captureProgressLabel = "Rendering tilt-shift...") }
                         val raw = cameraEngine.captureBitmap()
-                        val ts = ComputationalPhotoPipeline.applyTiltShift(raw, mode.planeCenterY, mode.planeWidth)
-                        ComputationalPhotoPipeline.applyColorGrade(ts, grade, activeCubeLut, Build.MODEL)
+                        withContext(Dispatchers.Default) {
+                            val ts = ComputationalPhotoPipeline.applyTiltShift(raw, mode.planeCenterY, mode.planeWidth)
+                            ComputationalPhotoPipeline.applyColorGrade(ts, grade, activeCubeLut, Build.MODEL)
+                        }
                     }
 
                     is CaptureMode.HdrFusion -> {
-                        val frames = captureMultiFrames(3, "HDR bracket")
-                        _uiState.update { it.copy(captureProgressLabel = "Merging HDR fusion...") }
-                        val merged = ComputationalPhotoPipeline.fuseMultiFrameStack(frames, AstroStackMode.MEDIAN, nightHighlightRolloff = true)
-                        ComputationalPhotoPipeline.applyColorGrade(merged, grade, activeCubeLut, Build.MODEL)
+                        val frames = captureMultiFrames(3, "HDR+ frame")
+                        _uiState.update { it.copy(captureProgressLabel = "Merging HDR+...") }
+                        withContext(Dispatchers.Default) {
+                            val merged = ComputationalPhotoPipeline.fuseMultiFrameStack(frames, AstroStackMode.MEDIAN, nightHighlightRolloff = true)
+                            ComputationalPhotoPipeline.applyColorGrade(merged, grade, activeCubeLut, Build.MODEL)
+                        }
                     }
 
                     is CaptureMode.LongExposure -> {
                         val frames = captureMultiFrames(4, "Light trail frame", delayMs = 300L)
-                        val stacked = ComputationalPhotoPipeline.fuseMultiFrameStack(frames, AstroStackMode.LIGHTEN, nightHighlightRolloff = false)
-                        ComputationalPhotoPipeline.applyColorGrade(stacked, grade, activeCubeLut, Build.MODEL)
+                        withContext(Dispatchers.Default) {
+                            val stacked = ComputationalPhotoPipeline.fuseMultiFrameStack(frames, AstroStackMode.LIGHTEN, nightHighlightRolloff = false)
+                            ComputationalPhotoPipeline.applyColorGrade(stacked, grade, activeCubeLut, Build.MODEL)
+                        }
                     }
 
                     else -> {
                         _uiState.update { it.copy(captureProgressLabel = "Processing...") }
                         val raw = cameraEngine.captureBitmap()
-                        ComputationalPhotoPipeline.applyColorGrade(raw, grade, activeCubeLut, Build.MODEL)
+                        withContext(Dispatchers.Default) {
+                            ComputationalPhotoPipeline.applyColorGrade(raw, grade, activeCubeLut, Build.MODEL)
+                        }
                     }
                 }
 
                 val recipe = if (activeSettings.saveEditRecipeSidecar) grade else null
-                mediaStoreRepository.saveJpegPhoto(finalBitmap, mode.id, recipe)
+                withContext(Dispatchers.IO) {
+                    mediaStoreRepository.saveJpegPhoto(finalBitmap, mode.id, recipe)
+                }
                     .onSuccess { uri ->
                         _uiState.update {
                             it.copy(
@@ -409,7 +509,7 @@ class CameraViewModel @Inject constructor(
             } catch (t: Throwable) {
                 _uiState.update { it.copy(statusMessage = "Capture failed: ${t.message}") }
             } finally {
-                _uiState.update { it.copy(isCapturing = false, captureProgressLabel = null) }
+                _uiState.update { it.copy(isCapturing = false, countdownRemaining = 0, captureProgressLabel = null) }
             }
         }
     }
