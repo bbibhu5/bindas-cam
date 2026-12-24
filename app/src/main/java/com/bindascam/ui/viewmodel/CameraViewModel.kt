@@ -23,6 +23,7 @@ import com.bindascam.domain.model.ColorGradeConfig
 import com.bindascam.domain.model.FlashMode
 import com.bindascam.domain.model.OpticalLensStyle
 import com.bindascam.domain.processing.ComputationalPhotoPipeline
+import com.bindascam.domain.processing.PortraitMattingEngine
 import com.bindascam.domain.processing.LiveScopeTelemetry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -405,10 +406,10 @@ class CameraViewModel(
 
                 val finalBitmap: Bitmap = when (mode) {
                     is CaptureMode.Portrait -> {
-                        _uiState.update { it.copy(captureProgressLabel = "Estimating depth & bokeh...") }
+                        _uiState.update { it.copy(captureProgressLabel = "Refining hair matte & optical bokeh...") }
                         val raw = cameraEngine.captureBitmap()
                         withContext(Dispatchers.Default) {
-                            val (portraitBmp, depthBmp) = ComputationalPhotoPipeline.applyPortraitBokeh(
+                            val (portraitBmp, depthBmp) = PortraitMattingEngine.renderHairPrecisionPortrait(
                                 source = raw,
                                 apertureFStop = mode.apertureFStop,
                                 relightRig = mode.relightRig

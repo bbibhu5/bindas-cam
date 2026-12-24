@@ -12,8 +12,8 @@ android {
         applicationId = "com.bindascam"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "2.0.1"
+        versionCode = 6
+        versionName = "2.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -26,7 +26,7 @@ android {
         create("standard") {
             dimension = "ai"
             isDefault = true
-            buildConfigField("boolean", "HAS_ML_SEGMENTATION", "false")
+            buildConfigField("boolean", "HAS_ML_SEGMENTATION", "true")
         }
         create("ml") {
             dimension = "ai"
@@ -130,7 +130,7 @@ dependencies {
     implementation("androidx.exifinterface:exifinterface:1.3.7")
 
     // Optional ML flavor dependency (off by default in standard flavor)
-    add("mlImplementation", "com.google.mlkit:segmentation-selfie:16.0.0-beta6")
+    implementation("com.google.mlkit:segmentation-selfie:16.0.0-beta6")
 
     // Unit & Instrumentation tests
     testImplementation("junit:junit:4.13.2")

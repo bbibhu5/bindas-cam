@@ -22,6 +22,8 @@ import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.MediaStoreOutputOptions
 import androidx.camera.video.Quality
@@ -109,12 +111,25 @@ class CameraEngine(
                     else -> CameraSelector.DEFAULT_FRONT_CAMERA
                 }
 
-                val preview = Preview.Builder().build().also {
-                    it.surfaceProvider = previewView.surfaceProvider
+                val ratioStrategy = if (enableVideo) {
+                    AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
+                } else {
+                    AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
                 }
+                val resSelector = ResolutionSelector.Builder()
+                    .setAspectRatioStrategy(ratioStrategy)
+                    .build()
+
+                val preview = Preview.Builder()
+                    .setResolutionSelector(resSelector)
+                    .build()
+                    .also {
+                        it.surfaceProvider = previewView.surfaceProvider
+                    }
 
                 val imgCap = ImageCapture.Builder()
                     .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+                    .setResolutionSelector(resSelector)
                     .setFlashMode(toCameraXFlash(flashMode))
                     .build()
                 imageCapture = imgCap

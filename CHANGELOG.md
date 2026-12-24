@@ -2,6 +2,12 @@
 
 All notable changes to **Bindas Cam** are documented here.
 
+## [2.1.0] - 2026-12-25
+### Live Effects, Hair-Precision Portrait Matting & 4:3 Photo Framing
+- **Real-Time Live Viewfinder Effects (`LiveViewfinderEffect`)**: Applies active LUTs (`Leica Q3 B&W`, `Vivid`, `Pale Teal-Orange`, `Warm Portrait`, `Leica Summilux`, `Hasselblad`, `Sony Cinema`) and Studio Color Grading sliders live on the `PreviewView` at 60fps via GPU `RenderEffect` + live vignette preview.
+- **Single-Hair Precision Portrait Matting (`PortraitMattingEngine`)**: Bundled offline Google ML Kit Selfie Segmentation (`enableRawSizeMask()`) + He et al. Guided Image Filter edge refinement + hair-zone foreground color decontamination + optical specular-bloom bokeh.
+- **Native 4:3 Photo Aspect Ratio**: Enforced `RATIO_4_3_FALLBACK_AUTO_STRATEGY` on both `Preview` and `ImageCapture` with matching 4:3 viewfinder framing in photo modes.
+
 ## [2.0.1] - 2026-12-25
 ### Critical Bug Fix
 - Fixed `NullPointerException` on `CaptureMode.getId()` caused by Kotlin `sealed class` + `companion object` static initialization order (`carouselModes` referencing `data object StandardPhoto` during `<clinit>`). Switched `CaptureMode.carouselModes` to `by lazy` and added a regression unit test.

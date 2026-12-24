@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -66,6 +67,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -194,7 +196,24 @@ fun CameraScreen(
             .fillMaxSize()
             .background(Color.Black)
     ) {
-        // 1. Live CameraX PreviewView using COMPATIBLE (TextureView) for rock-solid Android 12–18 Compose rendering
+        // Apply live LUT / color grading GPU RenderEffect whenever colorGrade changes
+        LaunchedEffect(uiState.colorGrade, previewViewRef) {
+            previewViewRef?.let { pv ->
+                LiveViewfinderEffect.applyToPreviewView(pv, uiState.colorGrade)
+            }
+        }
+
+        // 1. Live CameraX PreviewView (4:3 framing for Photo modes, full-bleed 16:9 for Video modes)
+        val viewfinderModifier = if (uiState.activeMode.isVideo) {
+            Modifier.fillMaxSize()
+        } else {
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(3f / 4f)
+                .align(Alignment.Center)
+        }
+
+        Box(modifier = viewfinderModifier) {
         AndroidView(
             factory = { ctx ->
                 PreviewView(ctx).apply {
@@ -202,6 +221,9 @@ fun CameraScreen(
                     scaleType = PreviewView.ScaleType.FILL_CENTER
                     previewViewRef = this
                 }
+            },
+            update = { pv ->
+                LiveViewfinderEffect.applyToPreviewView(pv, uiState.colorGrade)
             },
             modifier = Modifier
                 .fillMaxSize()
@@ -277,6 +299,19 @@ fun CameraScreen(
                 }
             }
 
+            // Live optical vignette preview inside the 4:3 viewfinder
+            if (uiState.colorGrade.vignetteAmount > 0.02f) {
+                val vigAlpha = (uiState.colorGrade.vignetteAmount * 0.72f).coerceIn(0f, 0.75f)
+                drawRect(
+                    brush = Brush.radialGradient(
+                        0.55f to Color.Transparent,
+                        1.0f to Color.Black.copy(alpha = vigAlpha),
+                        center = Offset(w / 2f, h / 2f),
+                        radius = maxOf(w, h) * 0.75f
+                    )
+                )
+            }
+
             // Focus ring
             focusRingPoint?.let { pt ->
                 val ringColor = if (uiState.aeAfLocked) HasselbladAmber else SonyCyan
@@ -288,6 +323,7 @@ fun CameraScreen(
                 )
             }
         }
+        } // end 4:3 / 16:9 viewfinder Box
 
         // 3. Cinema 2.39:1 Anamorphic Letterbox Bars
         if (uiState.activeMode is CaptureMode.Cinema && uiState.activeMode.aspect239) {
