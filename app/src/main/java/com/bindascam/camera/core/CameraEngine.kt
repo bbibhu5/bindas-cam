@@ -102,10 +102,15 @@ class CameraEngine @Inject constructor(
                 cameraProvider = provider
                 provider.unbindAll()
 
-                val selector = if (useFrontCamera) {
+                val preferred = if (useFrontCamera) {
                     CameraSelector.DEFAULT_FRONT_CAMERA
                 } else {
                     CameraSelector.DEFAULT_BACK_CAMERA
+                }
+                val selector = when {
+                    runCatching { provider.hasCamera(preferred) }.getOrDefault(false) -> preferred
+                    runCatching { provider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) }.getOrDefault(false) -> CameraSelector.DEFAULT_BACK_CAMERA
+                    else -> CameraSelector.DEFAULT_FRONT_CAMERA
                 }
 
                 val preview = Preview.Builder().build().also {
@@ -140,7 +145,11 @@ class CameraEngine @Inject constructor(
                     }
                 } else {
                     videoCapture = null
-                    provider.bindToLifecycle(lifecycleOwner, selector, preview, imgCap, analysis)
+                    runCatching {
+                        provider.bindToLifecycle(lifecycleOwner, selector, preview, imgCap, analysis)
+                    }.getOrElse {
+                        provider.bindToLifecycle(lifecycleOwner, selector, preview, imgCap)
+                    }
                 }
 
                 camera = boundCamera
