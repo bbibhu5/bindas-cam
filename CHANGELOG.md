@@ -2,6 +2,10 @@
 
 All notable changes to **Bindas Cam** are documented here.
 
+## [2.3.1] - 2026-12-26
+### Build Fix
+- Moved `privapp-permissions-bindascam.xml` out of `res/xml/` into `docs/` so AAPT2 resource compilation passes cleanly.
+
 ## [2.3.0] - 2026-12-26
 ### AGC Camera 2.2.0 Experience + OnePlus 11R (Android 17 AOSP) Tuning
 - **OnePlus 11R 5G (`CPH2487`) Profile & AOSP HAL Diagnostics (`DeviceMarketNames`)**: Resolves `CPH2487` -> `OnePlus 11R 5G` and maps AOSP SELinux `CameraAccessException` errors into actionable messages.

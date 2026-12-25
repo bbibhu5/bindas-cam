@@ -14,8 +14,8 @@
 adb root
 adb remount
 adb shell mkdir -p /product/priv-app/BindasCam
-adb push BindasCam-v2.3.0.apk /product/priv-app/BindasCam/BindasCam.apk
-adb push app/src/main/res/xml/privapp-permissions-bindascam.xml /product/etc/permissions/privapp-permissions-bindascam.xml
+adb push BindasCam-v2.3.1.apk /product/priv-app/BindasCam/BindasCam.apk
+adb push docs/privapp-permissions-bindascam.xml /product/etc/permissions/privapp-permissions-bindascam.xml
 adb shell chown -R 0:0 /product/priv-app/BindasCam /product/etc/permissions/privapp-permissions-bindascam.xml
 adb shell chmod 755 /product/priv-app/BindasCam
 adb shell chmod 644 /product/priv-app/BindasCam/BindasCam.apk /product/etc/permissions/privapp-permissions-bindascam.xml
