@@ -176,8 +176,9 @@ object ComputationalPhotoPipeline {
 
         if (grade.watermarkEnabled || grade.dateStampEnabled) {
             drawOverlayStamps(result, grade, cameraModelLabel)
+        } else {
+            result
         }
-        result
     }
 
     /**
@@ -431,33 +432,75 @@ object ComputationalPhotoPipeline {
         return (500f / fl).coerceIn(1f, 30f)
     }
 
-    private fun drawOverlayStamps(bitmap: Bitmap, grade: ColorGradeConfig, modelLabel: String) {
-        val canvas = Canvas(bitmap)
-        val margin = bitmap.width * 0.03f
-        val textSize = (bitmap.width * 0.024f).coerceIn(24f, 64f)
-
-        if (grade.watermarkEnabled) {
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
-                this.textSize = textSize
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                setShadowLayer(6f, 0f, 2f, Color.argb(180, 0, 0, 0))
-            }
-            val label = "BINDAS CAM · ${grade.name.uppercase(Locale.US)} · $modelLabel"
-            canvas.drawText(label, margin, bitmap.height - margin, paint)
-        }
-
-        if (grade.dateStampEnabled) {
+    /**
+     * AGC / Leica-style pro gallery watermark frame: appends a crisp white matte footer bar
+     * showing the device market name (e.g. OnePlus 11R 5G), red accent dot, active LUT/look,
+     * and date stamp — without obscuring the photo content.
+     */
+    private fun drawOverlayStamps(bitmap: Bitmap, grade: ColorGradeConfig, modelLabel: String): Bitmap {
+        if (grade.dateStampEnabled && !grade.watermarkEnabled) {
+            val canvas = Canvas(bitmap)
+            val margin = bitmap.width * 0.03f
+            val textSize = (bitmap.width * 0.026f).coerceIn(26f, 72f)
             val dateStr = SimpleDateFormat("''yy MM dd", Locale.US).format(Date())
             val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(255, 138, 43) // Classic analog film orange date stamp
-                this.textSize = textSize * 1.1f
+                color = Color.rgb(255, 138, 43)
+                this.textSize = textSize
                 typeface = Typeface.MONOSPACE
                 setShadowLayer(8f, 0f, 0f, Color.argb(200, 255, 90, 0))
             }
             val textW = datePaint.measureText(dateStr)
             canvas.drawText(dateStr, bitmap.width - margin - textW, bitmap.height - margin, datePaint)
+            return bitmap
         }
+
+        val w = bitmap.width
+        val h = bitmap.height
+        val barH = (h * 0.088f).toInt().coerceIn(88, 360)
+        val framed = Bitmap.createBitmap(w, h + barH, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(framed)
+        canvas.drawColor(Color.WHITE)
+        canvas.drawBitmap(bitmap, 0f, 0f, null)
+
+        val padX = w * 0.042f
+        val centerY = h + barH * 0.52f
+        val titleSize = (barH * 0.28f).coerceIn(24f, 84f)
+        val subSize = (barH * 0.19f).coerceIn(18f, 56f)
+
+        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(18, 20, 26)
+            textSize = titleSize
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        }
+        val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(107, 114, 128)
+            textSize = subSize
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+        }
+        val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(225, 29, 72)
+        }
+
+        // Left: Device Market Name (e.g. OnePlus 11R 5G) + Bindas Cam subtitle
+        canvas.drawText(modelLabel, padX, centerY - barH * 0.05f, titlePaint)
+        val lookLabel = grade.name.ifBlank { "Natural" }
+        canvas.drawText("BINDAS CAM  •  $lookLabel", padX, centerY + barH * 0.24f, subPaint)
+
+        // Right: Red optical dot + lens/date metadata
+        val dateStr = SimpleDateFormat("yyyy.MM.dd  HH:mm", Locale.US).format(Date())
+        val rightMeta = "24mm  f/1.8  •  OIS"
+        val metaW = titlePaint.measureText(rightMeta)
+        val dateW = subPaint.measureText(dateStr)
+        val rightEdge = w - padX
+        canvas.drawText(rightMeta, rightEdge - metaW, centerY - barH * 0.05f, titlePaint)
+        canvas.drawText(dateStr, rightEdge - dateW, centerY + barH * 0.24f, subPaint)
+
+        val dotRadius = (barH * 0.14f).coerceIn(10f, 40f)
+        val dotX = rightEdge - max(metaW, dateW) - dotRadius * 2.4f
+        canvas.drawCircle(dotX, centerY + barH * 0.02f, dotRadius, dotPaint)
+
+        bitmap.recycle()
+        return framed
     }
 
     private fun fastBoxBlur(src: IntArray, w: Int, h: Int, radius: Int): IntArray {

@@ -6,6 +6,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
+import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CaptureRequest
 import android.net.Uri
 import android.os.Build
@@ -167,7 +168,8 @@ class CameraEngine(
                 boundCamera.cameraControl.enableTorch(flashMode == FlashMode.TORCH)
                 _zoomRatio.value = boundCamera.cameraInfo.zoomState.value?.zoomRatio ?: 1.0f
             }.onFailure { err ->
-                onError("Camera bind failed: ${err.message}")
+                val cae = (err as? CameraAccessException) ?: (err.cause as? CameraAccessException)
+                onError(if (cae != null) DeviceMarketNames.describeHalError(cae) else "Camera bind failed: ${err.message}")
             }
         }, ContextCompat.getMainExecutor(context))
     }

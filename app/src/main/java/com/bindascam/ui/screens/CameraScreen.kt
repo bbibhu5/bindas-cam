@@ -426,8 +426,27 @@ fun CameraScreen(
             if (settings.showHistogram) {
                 LiveHistogramMiniCard(telemetry = telemetry)
             }
-            if (settings.aiUpscaleFactor > 1) {
-                HudBadge(text = "AI ${settings.aiUpscaleFactor}× SR", color = ScopeEmerald)
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (settings.aiUpscaleFactor > 1) ScopeEmerald.copy(alpha = 0.90f) else Color.Black.copy(alpha = 0.60f))
+                    .clickable {
+                        val next = when (settings.aiUpscaleFactor) {
+                            8 -> 1
+                            1 -> 2
+                            2 -> 4
+                            else -> 8
+                        }
+                        onUpdateSettings { it.copy(aiUpscaleFactor = next) }
+                    }
+                    .padding(horizontal = 9.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = if (settings.aiUpscaleFactor > 1) "AI ${settings.aiUpscaleFactor}× SR" else "AI SR: OFF",
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold
+                )
             }
             if (uiState.aeAfLocked) {
                 HudBadge(text = "AE/AF LOCK", color = HasselbladAmber)

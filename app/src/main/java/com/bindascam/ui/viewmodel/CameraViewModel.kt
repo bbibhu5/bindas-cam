@@ -11,6 +11,7 @@ import com.bindascam.BindasCamApp
 import com.bindascam.camera.core.CameraEngine
 import com.bindascam.camera.core.DeviceCameraCapabilities
 import com.bindascam.camera.core.DeviceCapabilityProber
+import com.bindascam.camera.core.DeviceMarketNames
 import com.bindascam.data.CameraAppSettings
 import com.bindascam.data.MediaStoreRepository
 import com.bindascam.data.SettingsRepository
@@ -441,7 +442,7 @@ class CameraViewModel(
                             if (mode.saveDepthSidecar) {
                                 mediaStoreRepository.saveDepthSidecarPng(depthBmp, "PORTRAIT")
                             }
-                            ComputationalPhotoPipeline.applyColorGrade(portraitBmp, grade, activeCubeLut, Build.MODEL)
+                            ComputationalPhotoPipeline.applyColorGrade(portraitBmp, grade, activeCubeLut, DeviceMarketNames.resolveMarketName())
                         }
                     }
 
@@ -450,7 +451,7 @@ class CameraViewModel(
                         _uiState.update { it.copy(captureProgressLabel = "Aligning & denoising...") }
                         withContext(Dispatchers.Default) {
                             val fused = ComputationalPhotoPipeline.fuseMultiFrameStack(frames, AstroStackMode.MEDIAN, nightHighlightRolloff = true)
-                            ComputationalPhotoPipeline.applyColorGrade(fused, grade, activeCubeLut, Build.MODEL)
+                            ComputationalPhotoPipeline.applyColorGrade(fused, grade, activeCubeLut, DeviceMarketNames.resolveMarketName())
                         }
                     }
 
@@ -459,7 +460,7 @@ class CameraViewModel(
                         _uiState.update { it.copy(captureProgressLabel = "Stacking starfield...") }
                         withContext(Dispatchers.Default) {
                             val stacked = ComputationalPhotoPipeline.fuseMultiFrameStack(frames, mode.stackMode, nightHighlightRolloff = true)
-                            ComputationalPhotoPipeline.applyColorGrade(stacked, grade, activeCubeLut, Build.MODEL)
+                            ComputationalPhotoPipeline.applyColorGrade(stacked, grade, activeCubeLut, DeviceMarketNames.resolveMarketName())
                         }
                     }
 
@@ -468,7 +469,7 @@ class CameraViewModel(
                         _uiState.update { it.copy(captureProgressLabel = "Focus stacking...") }
                         withContext(Dispatchers.Default) {
                             val sharp = ComputationalPhotoPipeline.focusStackFrames(frames)
-                            ComputationalPhotoPipeline.applyColorGrade(sharp, grade, activeCubeLut, Build.MODEL)
+                            ComputationalPhotoPipeline.applyColorGrade(sharp, grade, activeCubeLut, DeviceMarketNames.resolveMarketName())
                         }
                     }
 
@@ -477,7 +478,7 @@ class CameraViewModel(
                         _uiState.update { it.copy(captureProgressLabel = "Blending panorama...") }
                         withContext(Dispatchers.Default) {
                             val pano = ComputationalPhotoPipeline.stitchHorizontalPanorama(frames)
-                            ComputationalPhotoPipeline.applyColorGrade(pano, grade, activeCubeLut, Build.MODEL)
+                            ComputationalPhotoPipeline.applyColorGrade(pano, grade, activeCubeLut, DeviceMarketNames.resolveMarketName())
                         }
                     }
 
@@ -486,7 +487,7 @@ class CameraViewModel(
                         val raw = cameraEngine.captureBitmap()
                         withContext(Dispatchers.Default) {
                             val ts = ComputationalPhotoPipeline.applyTiltShift(raw, mode.planeCenterY, mode.planeWidth)
-                            ComputationalPhotoPipeline.applyColorGrade(ts, grade, activeCubeLut, Build.MODEL)
+                            ComputationalPhotoPipeline.applyColorGrade(ts, grade, activeCubeLut, DeviceMarketNames.resolveMarketName())
                         }
                     }
 
@@ -495,7 +496,7 @@ class CameraViewModel(
                         _uiState.update { it.copy(captureProgressLabel = "Merging HDR+...") }
                         withContext(Dispatchers.Default) {
                             val merged = ComputationalPhotoPipeline.fuseMultiFrameStack(frames, AstroStackMode.MEDIAN, nightHighlightRolloff = true)
-                            ComputationalPhotoPipeline.applyColorGrade(merged, grade, activeCubeLut, Build.MODEL)
+                            ComputationalPhotoPipeline.applyColorGrade(merged, grade, activeCubeLut, DeviceMarketNames.resolveMarketName())
                         }
                     }
 
@@ -503,7 +504,7 @@ class CameraViewModel(
                         val frames = captureMultiFrames(4, "Light trail frame", delayMs = 300L)
                         withContext(Dispatchers.Default) {
                             val stacked = ComputationalPhotoPipeline.fuseMultiFrameStack(frames, AstroStackMode.LIGHTEN, nightHighlightRolloff = false)
-                            ComputationalPhotoPipeline.applyColorGrade(stacked, grade, activeCubeLut, Build.MODEL)
+                            ComputationalPhotoPipeline.applyColorGrade(stacked, grade, activeCubeLut, DeviceMarketNames.resolveMarketName())
                         }
                     }
 
@@ -511,7 +512,7 @@ class CameraViewModel(
                         _uiState.update { it.copy(captureProgressLabel = "Processing...") }
                         val raw = cameraEngine.captureBitmap()
                         withContext(Dispatchers.Default) {
-                            ComputationalPhotoPipeline.applyColorGrade(raw, grade, activeCubeLut, Build.MODEL)
+                            ComputationalPhotoPipeline.applyColorGrade(raw, grade, activeCubeLut, DeviceMarketNames.resolveMarketName())
                         }
                     }
                 }

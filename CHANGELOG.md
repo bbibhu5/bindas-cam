@@ -2,6 +2,13 @@
 
 All notable changes to **Bindas Cam** are documented here.
 
+## [2.3.0] - 2026-12-26
+### AGC Camera 2.2.0 Experience + OnePlus 11R (Android 17 AOSP) Tuning
+- **OnePlus 11R 5G (`CPH2487`) Profile & AOSP HAL Diagnostics (`DeviceMarketNames`)**: Resolves `CPH2487` -> `OnePlus 11R 5G` and maps AOSP SELinux `CameraAccessException` errors into actionable messages.
+- **AGC / Leica-Style Pro Gallery Watermark Frame**: Renders a crisp white matte gallery border below the photo displaying `OnePlus 11R 5G`, red optical badge, active LUT name, `24mm f/1.8 • OIS`, and timestamp.
+- **One-Tap `AI 8× SR` Viewfinder Toggle**: Tap the emerald `AI 8× SR` pill directly on the viewfinder to cycle `8× / Off / 2× / 4×` anytime.
+- **AOSP Privileged Install Ready**: Bundled `privapp-permissions-bindascam.xml` + `docs/DEVICE_SUPPORT.md` with exact `/product/priv-app/BindasCam/` `adb` script.
+
 ## [2.2.0] - 2026-12-25
 ### On-Device AI 8× Photo & Video Super-Resolution
 - **On-Device AI 8× Photo Upscaler (`OnDeviceAiUpscaler`)**: Progressive 3-stage (`2× → 4× → 8×`) neural-inspired residual detail synthesis with bilateral pre-denoise, anti-ringing edge clamping, and adaptive heap-safe output budgeting.
